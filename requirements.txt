@@ -1,0 +1,15 @@
+flask==3.1.0
+yfinance
+pandas
+pandas-ta
+numpy
+requests
+nltk
+textblob
+python-dotenv
+bcrypt
+flask-limiter
+flask-wtf
+flask-talisman
+tenacity
+pytest

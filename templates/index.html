@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StockPulse — AI Stock Advisor</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+</head>
+<body>
+    <nav class="top-nav">
+        <div class="nav-brand">
+            <span class="brand-icon">&#9670;</span>
+            <span class="brand-name">StockPulse</span>
+            <span class="brand-tag">AI Advisor</span>
+        </div>
+        <div class="nav-links">
+            <button class="nav-btn active" data-view="dashboard" onclick="showView('dashboard')">Dashboard</button>
+            <button class="nav-btn" data-view="portfolio" onclick="showView('portfolio')">Portfolio</button>
+            <button class="nav-btn" data-view="budget" onclick="showView('budget')">Budget Picks</button>
+            <button class="nav-btn" data-view="scanner" onclick="showView('scanner')">Scanner</button>
+            <button class="nav-btn" data-view="heatmap" onclick="showView('heatmap')">Heatmap</button>
+            <button class="nav-btn" data-view="sectors" onclick="showView('sectors')">Sectors</button>
+            <button class="nav-btn" data-view="compare" onclick="showView('compare')">Compare</button>
+            <button class="nav-btn" data-view="watchlist" onclick="showView('watchlist')">Watchlist</button>
+            <button class="nav-btn" data-view="alerts" onclick="showView('alerts')">Alerts</button>
+            <button class="nav-btn" data-view="settings" onclick="showView('settings')">Settings</button>
+        </div>
+        <div class="nav-actions">
+            <button class="theme-toggle" onclick="toggleTheme()" title="Toggle Light/Dark Mode">
+                <span id="theme-icon">&#9789;</span>
+            </button>
+            <a href="/auth/logout" class="logout-btn" title="Lock & Logout">&#128274; Lock</a>
+        </div>
+    </nav>
+
+    <!-- Search Bar -->
+    <div class="search-container">
+        <div class="search-box">
+            <input type="text" id="ticker-input" placeholder="Enter stock ticker (e.g., AAPL, MSFT, NVDA)"
+                   onkeydown="if(event.key==='Enter') analyzeStock()">
+            <button class="search-btn" onclick="analyzeStock()">Analyze</button>
+        </div>
+        <div class="quick-tickers">
+            <span>Quick:</span>
+            <button onclick="quickAnalyze('AAPL')">AAPL</button>
+            <button onclick="quickAnalyze('NVDA')">NVDA</button>
+            <button onclick="quickAnalyze('MSFT')">MSFT</button>
+            <button onclick="quickAnalyze('GOOGL')">GOOGL</button>
+            <button onclick="quickAnalyze('AMZN')">AMZN</button>
+            <button onclick="quickAnalyze('TSLA')">TSLA</button>
+            <button onclick="quickAnalyze('META')">META</button>
+            <button onclick="quickAnalyze('JPM')">JPM</button>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="notification-toast" class="notification-toast" style="display:none"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loading" class="loading-overlay" style="display:none">
+        <div class="spinner"></div>
+        <p id="loading-text">Analyzing stock data...</p>
+    </div>
+
+    <!-- Dashboard View -->
+    <div id="view-dashboard" class="view active">
+        <section id="briefing-section" class="section">
+            <div id="morning-briefing" class="briefing-container">
+                <div class="placeholder-card">Loading morning briefing...</div>
+            </div>
+        </section>
+
+        <div class="dashboard-row">
+            <div id="fear-greed-widget" class="fg-widget">
+                <div class="placeholder-card">Loading sentiment...</div>
+            </div>
+            <div id="regime-banner" class="regime-banner" style="display:none"></div>
+        </div>
+
+        <section id="market-overview" class="section">
+            <h2>Market Overview</h2>
+            <div id="market-indicators" class="indicator-grid">
+                <div class="placeholder-card">Loading market data...</div>
+            </div>
+        </section>
+
+        <section id="econ-calendar-section" class="section">
+            <h2>Economic Calendar</h2>
+            <div id="econ-calendar">
+                <div class="placeholder-card">Loading events...</div>
+            </div>
+        </section>
+
+        <div class="dashboard-row">
+            <section class="section half-section">
+                <h2>Unusual Volume</h2>
+                <p class="section-desc">Stocks with 2x+ normal volume — institutional activity detected.</p>
+                <button class="action-btn" onclick="loadUnusualVolume()">Scan Now</button>
+                <div id="unusual-volume-data"></div>
+            </section>
+            <section class="section half-section">
+                <h2>Breakout Watch</h2>
+                <p class="section-desc">Stocks near 52-week highs (momentum) or lows (reversal).</p>
+                <button class="action-btn" onclick="loadBreakouts()">Scan Now</button>
+                <div id="breakout-data"></div>
+            </section>
+        </div>
+
+        <section id="macro-section" class="section">
+            <h2>Live Macro Factors</h2>
+            <p class="section-desc">All data pulled live — interest rates, VIX, dollar, gold, oil, crypto.</p>
+            <div id="macro-factors" class="macro-grid">
+                <div class="placeholder-card">Loading live macro data...</div>
+            </div>
+        </section>
+
+        <!-- Stock Analysis (shown after search) -->
+        <section id="analysis-section" class="section" style="display:none">
+            <div id="stock-header" class="stock-header"></div>
+            <div id="earnings-banner" class="earnings-banner" style="display:none"></div>
+            <div id="recommendation-banner" class="rec-banner"></div>
+
+            <!-- Export buttons -->
+            <div class="export-bar">
+                <button class="action-btn secondary" onclick="exportCSV()">Export CSV</button>
+                <button class="action-btn secondary" onclick="exportReport()">Export Report</button>
+                <button class="action-btn secondary" onclick="loadOptionsAnalysis()">Options Chain</button>
+                <button class="action-btn secondary" onclick="loadBacktest()">Backtest</button>
+            </div>
+
+            <!-- Options Analysis (loaded on demand) -->
+            <div id="options-section" class="card" style="display:none">
+                <h3>Options Analysis</h3>
+                <div id="options-data"></div>
+            </div>
+
+            <!-- Backtest Results (loaded on demand) -->
+            <div id="backtest-section" class="card" style="display:none">
+                <h3>Backtest Results</h3>
+                <div id="backtest-data"></div>
+                <canvas id="backtestChart" style="display:none"></canvas>
+            </div>
+
+            <div class="analysis-grid">
+                <div class="card chart-card">
+                    <h3>Price Chart (6 Months)</h3>
+                    <canvas id="priceChart"></canvas>
+                </div>
+                <div class="card chart-card-small">
+                    <h3>RSI (14)</h3>
+                    <canvas id="rsiChart"></canvas>
+                </div>
+                <div class="card chart-card-small">
+                    <h3>MACD</h3>
+                    <canvas id="macdChart"></canvas>
+                </div>
+                <div class="card chart-card-small">
+                    <h3>Money Flow Index</h3>
+                    <canvas id="mfiChart"></canvas>
+                </div>
+                <div class="card chart-card-small">
+                    <h3>Drawdown</h3>
+                    <canvas id="drawdownChart"></canvas>
+                </div>
+                <div class="card">
+                    <h3>Risk Profile</h3>
+                    <div id="risk-metrics"></div>
+                </div>
+                <div class="card">
+                    <h3>Relative Strength vs S&P 500</h3>
+                    <div id="relative-strength"></div>
+                </div>
+                <div class="card">
+                    <h3>Technical Signals</h3>
+                    <div id="tech-signals"></div>
+                </div>
+                <div class="card">
+                    <h3>Fibonacci Levels</h3>
+                    <div id="fib-levels"></div>
+                </div>
+                <div class="card">
+                    <h3>Fundamental Analysis</h3>
+                    <div id="fund-metrics"></div>
+                </div>
+                <div class="card">
+                    <h3>News Sentiment</h3>
+                    <div id="sentiment-data"></div>
+                </div>
+                <div class="card">
+                    <h3>Earnings Calendar</h3>
+                    <div id="earnings-data"></div>
+                </div>
+                <div class="card">
+                    <h3>Macro Impact on This Stock</h3>
+                    <div id="stock-macro"></div>
+                </div>
+                <div class="card">
+                    <h3>Price Targets & Timing</h3>
+                    <div id="price-targets"></div>
+                </div>
+                <div class="card">
+                    <h3>Gap Analysis</h3>
+                    <div id="gap-analysis"></div>
+                </div>
+                <div class="card">
+                    <h3>Risk Factors</h3>
+                    <div id="risk-factors"></div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Portfolio View (NEW) -->
+    <div id="view-portfolio" class="view">
+        <section class="section">
+            <h2>Portfolio Tracker</h2>
+            <p class="section-desc">Track your holdings, cost basis, P&L, and portfolio allocation.</p>
+
+            <div class="portfolio-controls">
+                <div class="budget-field">
+                    <label>Ticker</label>
+                    <input type="text" id="pf-ticker" placeholder="AAPL" style="width:100px">
+                </div>
+                <div class="budget-field">
+                    <label>Shares</label>
+                    <input type="number" id="pf-shares" placeholder="10" step="0.01" style="width:100px">
+                </div>
+                <div class="budget-field">
+                    <label>Cost Basis ($)</label>
+                    <input type="number" id="pf-cost" placeholder="150.00" step="0.01" style="width:120px">
+                </div>
+                <div class="budget-field">
+                    <label>Date</label>
+                    <input type="date" id="pf-date" style="width:150px">
+                </div>
+                <div class="budget-field">
+                    <label>&nbsp;</label>
+                    <button class="action-btn" onclick="addPortfolioHolding()">Add Holding</button>
+                </div>
+            </div>
+
+            <div id="portfolio-summary"></div>
+            <div id="portfolio-allocation"></div>
+            <div id="portfolio-holdings"></div>
+            <div style="margin-top:16px">
+                <button class="action-btn secondary" onclick="loadPortfolioCorrelation()">Show Correlation</button>
+            </div>
+            <div id="portfolio-correlation"></div>
+        </section>
+    </div>
+
+    <!-- Budget Picks View -->
+    <div id="view-budget" class="view">
+        <section class="section">
+            <h2>Budget Stock Picks</h2>
+            <p class="section-desc">Find the best stocks within your price range. See exactly how many shares you can buy and what your estimated profit could be.</p>
+            <div class="budget-controls">
+                <div class="budget-field">
+                    <label>My Budget ($)</label>
+                    <input type="number" id="budget-amount" value="500" min="50" step="50">
+                </div>
+                <div class="budget-field">
+                    <label>Min Price ($)</label>
+                    <input type="number" id="budget-min-price" value="5" min="1" step="1">
+                </div>
+                <div class="budget-field">
+                    <label>Max Price ($)</label>
+                    <input type="number" id="budget-max-price" value="50" min="2" step="5">
+                </div>
+                <div class="budget-field">
+                    <label>&nbsp;</label>
+                    <button class="action-btn" onclick="runBudgetScan()">Find Best Stocks</button>
+                </div>
+            </div>
+            <div class="budget-presets">
+                <span>Quick ranges:</span>
+                <button onclick="setBudgetRange(5, 15, 300)">$5-$15 (Penny+)</button>
+                <button onclick="setBudgetRange(10, 30, 500)">$10-$30 (Value)</button>
+                <button onclick="setBudgetRange(20, 50, 500)">$20-$50 (Mid)</button>
+                <button onclick="setBudgetRange(30, 80, 1000)">$30-$80 ($1K Budget)</button>
+                <button onclick="setBudgetRange(50, 150, 2000)">$50-$150 ($2K Budget)</button>
+            </div>
+            <div id="budget-results"></div>
+        </section>
+    </div>
+
+    <!-- Scanner View -->
+    <div id="view-scanner" class="view">
+        <section class="section">
+            <h2>Stock Scanner — Top Picks</h2>
+            <p class="section-desc">Scans 15+ major stocks and ranks them by composite score across technical, fundamental, macro, and risk factors.</p>
+            <button class="action-btn" onclick="runScanner()">Run Full Scan</button>
+            <div id="scanner-results" class="scanner-grid"></div>
+        </section>
+    </div>
+
+    <!-- Heatmap View -->
+    <div id="view-heatmap" class="view">
+        <section class="section">
+            <h2>Market Heatmap</h2>
+            <p class="section-desc">Visual snapshot of today's market. Green = up, Red = down. Size reflects market cap.</p>
+            <button class="action-btn" onclick="loadHeatmap()">Refresh Heatmap</button>
+            <div id="heatmap-container" class="heatmap-container"></div>
+        </section>
+    </div>
+
+    <!-- Sectors View -->
+    <div id="view-sectors" class="view">
+        <section class="section">
+            <h2>Sector Performance & Rotation</h2>
+            <p class="section-desc">Track which sectors are leading and lagging. Money flows from lagging to leading sectors.</p>
+            <button class="action-btn" onclick="loadSectors()">Refresh Sectors</button>
+            <div id="sector-data" class="sector-grid"></div>
+        </section>
+    </div>
+
+    <!-- Compare View -->
+    <div id="view-compare" class="view">
+        <section class="section">
+            <h2>Compare Stocks</h2>
+            <div class="compare-input">
+                <input type="text" id="compare-tickers" placeholder="Enter tickers separated by commas (e.g., AAPL, MSFT, GOOGL)" value="AAPL, MSFT, GOOGL">
+                <button class="action-btn" onclick="compareStocks()">Compare</button>
+            </div>
+            <div id="compare-results"></div>
+        </section>
+    </div>
+
+    <!-- Watchlist View -->
+    <div id="view-watchlist" class="view">
+        <section class="section">
+            <h2>My Watchlist</h2>
+            <p class="section-desc">Your personal stock watchlist. Saved locally in your browser.</p>
+            <div class="watchlist-controls">
+                <input type="text" id="watchlist-add-input" placeholder="Add ticker (e.g., AAPL)"
+                       onkeydown="if(event.key==='Enter') addToWatchlist()">
+                <button class="action-btn" onclick="addToWatchlist()">Add</button>
+                <button class="action-btn secondary" onclick="refreshWatchlist()">Refresh Prices</button>
+                <button class="action-btn secondary" onclick="toggleLivePrices()">
+                    <span id="live-btn-text">Start Live Prices</span>
+                </button>
+            </div>
+            <div id="live-indicator" class="live-indicator" style="display:none">
+                <span class="live-dot"></span> Live prices active — updating every 15s
+            </div>
+            <div id="watchlist-data"></div>
+        </section>
+    </div>
+
+    <!-- Alerts View (NEW) -->
+    <div id="view-alerts" class="view">
+        <section class="section">
+            <h2>Price Alerts</h2>
+            <p class="section-desc">Set price alerts and get notified when targets are hit. Alerts checked every 60 seconds in the background.</p>
+
+            <div class="portfolio-controls">
+                <div class="budget-field">
+                    <label>Ticker</label>
+                    <input type="text" id="alert-ticker" placeholder="AAPL" style="width:100px">
+                </div>
+                <div class="budget-field">
+                    <label>Type</label>
+                    <select id="alert-type" style="width:140px; padding:10px; background:var(--bg-card); border:1px solid var(--border); border-radius:8px; color:var(--text-primary); font-size:14px;">
+                        <option value="price_above">Price Above</option>
+                        <option value="price_below">Price Below</option>
+                        <option value="pct_change">% Change >=</option>
+                        <option value="volume_spike">Volume Spike >=</option>
+                    </select>
+                </div>
+                <div class="budget-field">
+                    <label>Target Value</label>
+                    <input type="number" id="alert-target" placeholder="200" step="0.01" style="width:120px">
+                </div>
+                <div class="budget-field">
+                    <label>&nbsp;</label>
+                    <button class="action-btn" onclick="addAlertUI()">Create Alert</button>
+                </div>
+            </div>
+
+            <div id="alerts-triggered" style="margin-bottom:20px"></div>
+            <div id="alerts-list"></div>
+        </section>
+    </div>
+
+    <!-- Settings View -->
+    <div id="view-settings" class="view">
+        <section class="section">
+            <h2>Security Settings</h2>
+            <div class="settings-card">
+                <h3 style="margin-bottom:16px; font-size:14px; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-secondary);">Change Passcode</h3>
+                <div class="settings-form">
+                    <div class="budget-field">
+                        <label>Current Passcode</label>
+                        <input type="password" id="old-passcode" placeholder="Current passcode">
+                    </div>
+                    <div class="budget-field">
+                        <label>New Passcode</label>
+                        <input type="password" id="new-passcode" placeholder="Min 6 characters">
+                    </div>
+                    <div class="budget-field">
+                        <label>&nbsp;</label>
+                        <button class="action-btn" onclick="changePasscode()">Update Passcode</button>
+                    </div>
+                </div>
+                <div id="passcode-msg" style="margin-top:12px; font-size:13px;"></div>
+            </div>
+
+            <div class="settings-card" style="margin-top:20px;">
+                <h3 style="margin-bottom:12px; font-size:14px; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-secondary);">Cache Management</h3>
+                <p style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">Clear cached data to force fresh API calls.</p>
+                <button class="action-btn secondary" onclick="clearCache()">Clear All Caches</button>
+                <div id="cache-stats" style="margin-top:12px; font-size:12px; color:var(--text-muted);"></div>
+            </div>
+
+            <div class="settings-card" style="margin-top:20px;">
+                <h3 style="margin-bottom:12px; font-size:14px; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-secondary);">Security Info</h3>
+                <div style="font-size:13px; color:var(--text-secondary); line-height:1.8;">
+                    <p>&#128274; Passcode is hashed with bcrypt (12 rounds) — never stored in plain text</p>
+                    <p>&#128337; Sessions expire after 60 minutes of inactivity</p>
+                    <p>&#128683; 5 failed login attempts triggers 15-minute lockout</p>
+                    <p>&#128737; CSRF protection on all form submissions</p>
+                    <p>&#128256; Rate limiting on login (10/min) and API (200/min)</p>
+                    <p>&#128737; Security headers: CSP, X-Frame-Options DENY, X-Content-Type nosniff</p>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <footer class="disclaimer">
+        <strong>Disclaimer:</strong> StockPulse is for educational and informational purposes only.
+        It does NOT constitute financial advice. Always consult a qualified financial advisor before making investment decisions.
+        Past performance does not guarantee future results.
+    </footer>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

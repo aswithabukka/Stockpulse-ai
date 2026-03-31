@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StockPulse — Login</title>
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-card: #1a2236;
+            --border: #2a3550;
+            --text-primary: #e8ecf4;
+            --text-secondary: #8892a8;
+            --text-muted: #5a6477;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --red: #ef4444;
+            --green: #10b981;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .login-container {
+            width: 100%;
+            max-width: 420px;
+            padding: 20px;
+        }
+
+        .login-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 40px 32px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .login-brand {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .login-brand .icon {
+            font-size: 36px;
+            color: var(--accent);
+        }
+
+        .login-brand h1 {
+            font-size: 24px;
+            font-weight: 700;
+            margin-top: 8px;
+            letter-spacing: -0.5px;
+        }
+
+        .login-brand .tag {
+            font-size: 11px;
+            color: var(--accent);
+            background: rgba(59, 130, 246, 0.15);
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: inline-block;
+            margin-top: 8px;
+        }
+
+        .login-brand p {
+            color: var(--text-muted);
+            font-size: 13px;
+            margin-top: 12px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 14px 16px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text-primary);
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input:focus {
+            border-color: var(--accent);
+        }
+
+        .form-group input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 14px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 8px;
+        }
+
+        .login-btn:hover {
+            background: var(--accent-hover);
+        }
+
+        .login-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .error-msg {
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid var(--red);
+            color: var(--red);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 16px;
+            display: none;
+        }
+
+        .success-msg {
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid var(--green);
+            color: var(--green);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 16px;
+            display: none;
+        }
+
+        .security-info {
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border);
+            text-align: center;
+        }
+
+        .security-info p {
+            font-size: 11px;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .lock-icon {
+            color: var(--green);
+            margin-right: 4px;
+        }
+
+        .passcode-rules {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-card">
+            <div class="login-brand">
+                <div class="icon">&#9670;</div>
+                <h1>StockPulse</h1>
+                <span class="tag">Secured</span>
+                {% if setup_mode %}
+                <p>First-time setup. Create a passcode to protect your app.</p>
+                {% else %}
+                <p>Enter your passcode to access the dashboard.</p>
+                {% endif %}
+            </div>
+
+            <div class="error-msg" id="error-msg"></div>
+            <div class="success-msg" id="success-msg"></div>
+
+            {% if setup_mode %}
+            <!-- First-time Setup -->
+            <form method="POST" action="/auth/setup" id="setup-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label>Create Passcode</label>
+                    <input type="password" name="passcode" id="passcode" placeholder="Minimum 6 characters" required minlength="6" autocomplete="new-password">
+                </div>
+                <div class="form-group">
+                    <label>Confirm Passcode</label>
+                    <input type="password" name="confirm_passcode" id="confirm_passcode" placeholder="Re-enter passcode" required minlength="6" autocomplete="new-password">
+                </div>
+                <button type="submit" class="login-btn">Set Passcode & Enter</button>
+                <div class="passcode-rules">Min 6 characters. Use a mix of letters, numbers, symbols.</div>
+            </form>
+            {% else %}
+            <!-- Login -->
+            <form method="POST" action="/auth/login" id="login-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label>Passcode</label>
+                    <input type="password" name="passcode" id="passcode" placeholder="Enter your passcode" required autocomplete="current-password" autofocus>
+                </div>
+                <button type="submit" class="login-btn">Unlock</button>
+            </form>
+            {% endif %}
+
+            <div class="security-info">
+                <p>
+                    <span class="lock-icon">&#128274;</span>
+                    Your passcode is hashed with bcrypt and stored locally.<br>
+                    5 failed attempts triggers a 15-minute lockout.<br>
+                    Sessions expire after 60 minutes of inactivity.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Show flash errors from server
+        {% if error %}
+        document.getElementById('error-msg').textContent = "{{ error }}";
+        document.getElementById('error-msg').style.display = 'block';
+        {% endif %}
+
+        {% if success %}
+        document.getElementById('success-msg').textContent = "{{ success }}";
+        document.getElementById('success-msg').style.display = 'block';
+        {% endif %}
+
+        // Client-side validation for setup form
+        const setupForm = document.getElementById('setup-form');
+        if (setupForm) {
+            setupForm.addEventListener('submit', function(e) {
+                const pass = document.getElementById('passcode').value;
+                const confirm = document.getElementById('confirm_passcode').value;
+                const errEl = document.getElementById('error-msg');
+
+                if (pass.length < 6) {
+                    e.preventDefault();
+                    errEl.textContent = 'Passcode must be at least 6 characters.';
+                    errEl.style.display = 'block';
+                    return;
+                }
+                if (pass !== confirm) {
+                    e.preventDefault();
+                    errEl.textContent = 'Passcodes do not match.';
+                    errEl.style.display = 'block';
+                    return;
+                }
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Security — NEVER commit these
+.credentials.json
+.secret_key
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# App data
+portfolio.db
+stockpulse.log
